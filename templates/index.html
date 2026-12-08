@@ -1,0 +1,1109 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GenAI Contest — Generative AI in Education</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: { extend: { fontFamily: {
+      sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+      mono: ['"JetBrains Mono"', '"Fira Code"', 'ui-monospace', 'monospace'] } } }
+  };
+</script>
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/python/python.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/matchbrackets.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/selection/active-line.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+
+<style>
+  body { font-family: 'Inter', system-ui, sans-serif; background: #F9FAFB; color: #111827; }
+  .mono { font-family: 'JetBrains Mono', 'Fira Code', monospace; }
+  .card { background: #fff; border: 1px solid #E5E7EB; border-radius: 8px; }
+
+  /* Top nav active tab */
+  .nav-tab { position: relative; height: 56px; display: inline-flex; align-items: center; gap: 6px;
+             padding: 0 4px; font-size: 14px; font-weight: 500; color: #6B7280; transition: color .15s; }
+  .nav-tab:hover { color: #111827; }
+  .nav-tab.active { color: #1D4ED8; }
+  .nav-tab.active::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: #1D4ED8; border-radius: 2px; }
+
+  /* Sidebar */
+  .task-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 6px; cursor: pointer; transition: background .12s; }
+  .task-item:hover { background: #F3F4F6; }
+  .task-item.active { background: #EFF6FF; }
+  .task-item.active .task-title { color: #1D4ED8; }
+  .task-item.active .task-letter { background: #1D4ED8; color: #fff; border-color: #1D4ED8; }
+  .task-letter { width: 28px; height: 28px; border-radius: 6px; border: 1px solid #E5E7EB; display: flex; align-items: center; justify-content: center;
+                 font-weight: 700; font-size: 13px; color: #374151; flex-shrink: 0; background: #fff; }
+
+  /* CodeMirror light contest theme */
+  .CodeMirror { font-family: 'JetBrains Mono', monospace; font-size: 13.5px; line-height: 1.65; height: 360px; background: #fff; color: #1F2937; }
+  .CodeMirror-gutters { background: #F9FAFB; border-right: 1px solid #E5E7EB; }
+  .CodeMirror-linenumber { color: #9CA3AF; padding: 0 10px 0 6px; }
+  .CodeMirror-activeline-background { background: #F8FAFC; }
+  .CodeMirror-cursor { border-left: 2px solid #1D4ED8; }
+  .cm-s-default .cm-keyword { color: #7C3AED; font-weight: 500; }
+  .cm-s-default .cm-builtin { color: #0E7490; }
+  .cm-s-default .cm-def { color: #1D4ED8; font-weight: 600; }
+  .cm-s-default .cm-variable { color: #1F2937; }
+  .cm-s-default .cm-variable-2 { color: #1F2937; }
+  .cm-s-default .cm-number { color: #C2410C; }
+  .cm-s-default .cm-string { color: #047857; }
+  .cm-s-default .cm-comment { color: #9CA3AF; font-style: italic; }
+  .cm-s-default .cm-operator { color: #4B5563; }
+  .cm-trace-line { background: #FEF9C3 !important; }
+  .cm-error-line { background: #FEF2F2 !important; }
+  .cm-error-gutter .CodeMirror-linenumber { color: #DC2626; font-weight: 700; }
+
+  /* Trace */
+  .trace-row td { transition: background .2s; }
+  .trace-row.active td { background: #EFF6FF; }
+  .trace-row.active td:first-child { box-shadow: inset 3px 0 0 #1D4ED8; }
+  .trace-row.past td { color: #6B7280; }
+
+  /* Trainer */
+  .blank-input { font-family: 'JetBrains Mono', monospace; font-size: 13px; border: 1px dashed #93C5FD; background: #EFF6FF;
+                 border-radius: 4px; padding: 0 6px; height: 24px; color: #1D4ED8; outline: none; min-width: 3ch; }
+  .blank-input:focus { border-style: solid; border-color: #2563EB; background: #fff; }
+  .blank-input.ok { border: 1px solid #10B981; background: #ECFDF5; color: #047857; }
+  .blank-input.bad { border: 1px solid #EF4444; background: #FEF2F2; color: #B91C1C; }
+  .bug-line { display: flex; cursor: pointer; border-radius: 4px; transition: background .12s; }
+  .bug-line:hover { background: #F3F4F6; }
+  .bug-line.ok { background: #ECFDF5; }
+  .bug-line.bad { background: #FEF2F2; }
+  .bug-line.locked { cursor: default; }
+
+  .bar-fill { transition: width 1s cubic-bezier(.2,.8,.2,1); }
+  .fade-in { animation: fadeIn .35s ease both; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  .spin { animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .shimmer { background: linear-gradient(90deg, #F3F4F6 0%, #E5E7EB 50%, #F3F4F6 100%); background-size: 200% 100%; animation: shimmer 1.3s infinite; border-radius: 6px; }
+  @keyframes shimmer { to { background-position: -200% 0; } }
+  .scroll-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+  .scroll-thin::-webkit-scrollbar-thumb { background: #E5E7EB; border-radius: 3px; }
+  [data-lucide] { width: 16px; height: 16px; stroke-width: 2; }
+</style>
+</head>
+<body class="min-h-screen">
+
+<!-- ======================= TOP NAVIGATION ======================= -->
+<header class="h-14 bg-white border-b border-gray-200 sticky top-0 z-30">
+  <div class="h-full max-w-[1440px] mx-auto px-5 flex items-center justify-between">
+    <div class="flex items-center gap-8 h-full">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-[#2563EB] flex items-center justify-center text-white font-extrabold text-sm tracking-tight">AI</div>
+        <div class="leading-tight">
+          <div class="font-bold text-[15px] text-gray-900">GenAI Contest</div>
+          <div class="text-[11px] text-gray-500">Generative AI in Education</div>
+        </div>
+      </div>
+      <nav class="flex items-center gap-6 h-full">
+        <button class="nav-tab active" data-view="tasks"><i data-lucide="list-checks"></i><span data-i18n="nav_tasks"></span></button>
+        <button class="nav-tab" data-view="diag"><i data-lucide="sparkles"></i><span data-i18n="nav_diag"></span></button>
+        <button class="nav-tab" data-view="analytics"><i data-lucide="bar-chart-3"></i><span data-i18n="nav_analytics"></span></button>
+      </nav>
+    </div>
+    <div class="flex items-center gap-3">
+      <div class="flex items-center bg-gray-100 rounded-md p-0.5 text-xs font-semibold" id="lang-switch">
+        <button data-lang="kz" class="lang-btn px-2.5 py-1 rounded">ҚАЗ</button>
+        <button data-lang="ru" class="lang-btn px-2.5 py-1 rounded">РУС</button>
+        <button data-lang="en" class="lang-btn px-2.5 py-1 rounded">ENG</button>
+      </div>
+      <div class="flex items-center gap-2 pl-3 border-l border-gray-200">
+        <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700" data-i18n="role"></span>
+        <div class="w-7 h-7 rounded-full bg-gray-900 text-white text-xs font-bold flex items-center justify-center">A</div>
+        <span class="text-sm font-medium text-gray-800">Alikhan</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- ======================= VIEW: TASKS ======================= -->
+<div id="view-tasks" class="view max-w-[1440px] mx-auto px-5 py-5 flex gap-5 items-start">
+
+  <!-- Sidebar -->
+  <aside class="w-72 shrink-0 card p-3 sticky top-[76px]">
+    <button id="custom-btn" class="w-full flex items-center gap-2 px-3 py-2.5 mb-3 rounded-md border border-dashed border-gray-300 text-sm font-medium text-gray-700 hover:border-[#2563EB] hover:text-[#1D4ED8] hover:bg-[#EFF6FF] transition">
+      <i data-lucide="plus"></i><span data-i18n="custom_task"></span>
+    </button>
+    <div class="px-2 pb-2 mb-1 border-b border-gray-100">
+      <div class="flex items-center justify-between">
+        <div class="text-[11px] uppercase tracking-wider text-gray-400 font-semibold" data-i18n="contest_label"></div>
+        <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700" data-i18n="status_active"></span>
+      </div>
+      <div class="text-sm font-semibold text-gray-800 mt-1" data-i18n="contest_title"></div>
+    </div>
+    <div id="task-list" class="flex flex-col gap-0.5 mt-1"></div>
+    <div class="mt-3 pt-3 border-t border-gray-100 px-2 text-[11px] text-gray-400 flex items-center gap-1.5">
+      <i data-lucide="cpu" style="width:13px;height:13px"></i><span id="model-info">—</span>
+    </div>
+  </aside>
+
+  <!-- Main content -->
+  <main class="flex-1 min-w-0 flex flex-col gap-5">
+
+    <!-- Task statement card -->
+    <section class="card p-6" id="task-card"></section>
+
+    <!-- Editor card -->
+    <section class="card overflow-hidden">
+      <div class="flex items-center justify-between px-4 h-11 border-b border-gray-200 bg-white">
+        <div class="flex items-center gap-2 text-sm">
+          <i data-lucide="file-code-2" class="text-gray-400"></i>
+          <span class="mono text-gray-700 text-[13px]">solution.py</span>
+          <span class="text-gray-300">•</span>
+          <span class="text-gray-500 text-xs">Python 3.11</span>
+        </div>
+        <div class="flex items-center gap-1">
+          <button id="reset-code" class="flex items-center gap-1.5 text-xs text-gray-500 hover:text-gray-900 px-2 py-1 rounded hover:bg-gray-100">
+            <i data-lucide="rotate-ccw" style="width:14px;height:14px"></i><span data-i18n="reset_code"></span>
+          </button>
+        </div>
+      </div>
+      <div id="editor-wrap"><textarea id="code-editor"></textarea></div>
+      <div class="flex items-center justify-between px-4 py-3 border-t border-gray-200 bg-[#F9FAFB]">
+        <div class="text-xs text-gray-500 flex items-center gap-1.5"><i data-lucide="keyboard" style="width:14px;height:14px"></i><span data-i18n="shortcut"></span></div>
+        <button id="diagnose-btn" class="flex items-center gap-2 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:bg-blue-300 disabled:cursor-not-allowed text-white text-sm font-semibold px-5 py-2.5 rounded-md shadow-sm transition">
+          <i data-lucide="sparkles" id="diag-icon"></i><span id="diag-label" data-i18n="diagnose"></span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Results -->
+    <section id="results" class="flex flex-col gap-5"></section>
+  </main>
+</div>
+
+<!-- ======================= VIEW: AI DIAGNOSTICS HISTORY ======================= -->
+<div id="view-diag" class="view hidden max-w-[1440px] mx-auto px-5 py-5">
+  <div class="card p-6">
+    <div class="flex items-start justify-between mb-5">
+      <div>
+        <h1 class="text-2xl font-bold text-gray-900" data-i18n="diag_title"></h1>
+        <p class="text-sm text-gray-500 mt-1" data-i18n="diag_sub"></p>
+      </div>
+      <button id="clear-history" class="text-xs flex items-center gap-1.5 text-gray-500 hover:text-red-600 border border-gray-200 rounded-md px-3 py-1.5">
+        <i data-lucide="trash-2" style="width:14px;height:14px"></i><span data-i18n="clear"></span>
+      </button>
+    </div>
+    <div id="history-wrap"></div>
+  </div>
+</div>
+
+<!-- ======================= VIEW: SKILL ANALYTICS ======================= -->
+<div id="view-analytics" class="view hidden max-w-[1440px] mx-auto px-5 py-5">
+  <div id="analytics-wrap" class="flex flex-col gap-5"></div>
+</div>
+
+<!-- Toast -->
+<div id="toast" class="fixed bottom-5 right-5 z-50 hidden max-w-md card shadow-lg px-4 py-3 text-sm flex items-start gap-2"></div>
+
+<script>
+/* =========================================================================
+   i18n
+   ========================================================================= */
+const I18N = {
+  ru: {
+    nav_tasks: 'Задачи', nav_diag: 'AI Диагностика', nav_analytics: 'Аналитика навыков',
+    role: 'Режим студента', custom_task: 'Своя задача / Custom Code',
+    contest_label: 'Контест', contest_title: 'Python: алгоритмы и отладка', status_active: 'Активен',
+    pts: n => `${n} балла`, easy: 'Лёгкая', medium: 'Средняя', time_limit: 'Ограничение времени: 1 с',
+    statement: 'Условие', input_fmt: 'Формат ввода', output_fmt: 'Формат вывода', samples: 'Пример',
+    input: 'Ввод', output: 'Вывод', copied: 'Скопировано',
+    banner: 'AI-ассистент работает в педагогическом режиме: не даёт готовое решение сразу, а диагностирует логику и генерирует наводящие подсказки.',
+    reset_code: 'Сбросить', shortcut: 'Ctrl + Enter — проверить', diagnose: 'Проверить с AI (Diagnose Code)', diagnosing: 'Анализирую код…',
+    loading: ['Строю трассировку выполнения…', 'Ищу логическую ошибку…', 'Формулирую наводящий вопрос…', 'Генерирую мини-тренажёр…', 'Оцениваю навыки…'],
+    custom_title: 'Своя задача', custom_sub: 'Вставьте любой Python-код — AI определит его цель, проверит логику и подготовит тренажёр.',
+    custom_ph: 'Опишите, что должна делать программа (необязательно)…', custom_label: 'Описание задачи',
+    custom_starter: '# Вставьте или напишите свой код на Python\n',
+    empty_title: 'Диагностика ещё не запускалась', empty_sub: 'Нажмите «Проверить с AI», чтобы получить трассировку, сократическую диагностику, тренажёр и профиль навыков.',
+    panel_trace: 'Трассировка выполнения', trace_input: 'Входные данные',
+    col_step: 'Шаг', col_line: 'Строка #', col_vars: 'Переменные', col_cond: 'Условие', col_action: 'Вывод / Действие',
+    prev: 'Назад', next: 'Следующий шаг', play: 'Play Trace', pause: 'Пауза', restart: 'Сначала', step_of: (a, b) => `Шаг ${a} из ${b}`,
+    panel_socratic: 'Сократическая диагностика',
+    t_logic: 'Логическая ошибка', t_syntax: 'Синтаксическая ошибка', t_edge_case: 'Граничный случай', t_optimal: 'Оптимально',
+    line_n: n => `Строка ${n}`, guiding_q: 'Наводящий вопрос', more_hint: 'Ещё подсказка', show_fixed: 'Показать исправленный код', hide_fixed: 'Скрыть исправленный код',
+    goto_line: 'Показать в редакторе', apply_fixed: 'Вставить в редактор',
+    panel_trainer: 'Генеративный мини-тренажёр', trainer_sub: 'Упражнения сгенерированы на основе вашей ошибки',
+    ex1: 'Упражнение 1 · Заполните пропуски', ex2: 'Упражнение 2 · Найдите ошибку',
+    check: 'Проверить ответ', all_ok: 'Верно! Все пропуски заполнены правильно.', some_bad: 'В выделенных полях есть ошибки — попробуйте ещё раз.',
+    show_answers: 'Показать ответы', bug_prompt: 'Нажмите на строку, в которой допущена ошибка', bug_ok: 'Точно! Ошибка именно в этой строке.', bug_bad: 'Не здесь. Подумайте ещё раз.',
+    panel_skills: 'Аналитика алгоритмического мышления',
+    s_syntax: 'Синтаксис', s_loop_logic: 'Логика циклов/условий', s_edge_cases: 'Обработка граничных случаев', s_readability: 'Читаемость кода',
+    recommendation: 'Рекомендация',
+    diag_title: 'История AI-диагностик', diag_sub: 'Все попытки в этом браузере: вердикт, строка ошибки и наводящий вопрос.',
+    clear: 'Очистить историю', clear_confirm: 'Удалить всю историю попыток?', no_history: 'Пока нет ни одной попытки. Откройте задачу и нажмите «Проверить с AI».',
+    h_time: 'Время', h_task: 'Задача', h_verdict: 'Вердикт', h_line: 'Строка', h_question: 'Наводящий вопрос', h_avg: 'Ср. навык',
+    an_title: 'Профиль алгоритмических навыков', an_sub: 'Learning analytics: средние значения и динамика по всем попыткам',
+    attempts: 'Попыток', optimal_n: 'Оптимальных решений', avg_skill: 'Средний уровень', growth: 'Зона роста',
+    dynamics: 'Динамика навыков по попыткам', error_types: 'Типы ошибок', per_task: 'Попытки по задачам',
+    an_empty: 'Данных пока нет — сделайте хотя бы одну диагностику.', custom_short: 'Своя',
+    net_error: 'Сервер недоступен. Запущен ли uvicorn?', err: 'Ошибка',
+  },
+  kz: {
+    nav_tasks: 'Есептер', nav_diag: 'AI Диагностика', nav_analytics: 'Дағдылар аналитикасы',
+    role: 'Оқушы режимі', custom_task: 'Өз есебім / Custom Code',
+    contest_label: 'Контест', contest_title: 'Python: алгоритмдер және жөндеу', status_active: 'Белсенді',
+    pts: n => `${n} балл`, easy: 'Жеңіл', medium: 'Орташа', time_limit: 'Уақыт шектеуі: 1 с',
+    statement: 'Шарты', input_fmt: 'Енгізу форматы', output_fmt: 'Шығару форматы', samples: 'Мысал',
+    input: 'Енгізу', output: 'Шығару', copied: 'Көшірілді',
+    banner: 'AI-көмекші педагогикалық режимде жұмыс істейді: дайын шешімді бірден бермейді, логиканы диагностикалап, бағыттаушы кеңестер құрастырады.',
+    reset_code: 'Қалпына келтіру', shortcut: 'Ctrl + Enter — тексеру', diagnose: 'AI арқылы тексеру (Diagnose Code)', diagnosing: 'Код талдануда…',
+    loading: ['Орындалу трассировкасы құрылуда…', 'Логикалық қате ізделуде…', 'Бағыттаушы сұрақ құрастырылуда…', 'Мини-жаттықтырғыш жасалуда…', 'Дағдылар бағалануда…'],
+    custom_title: 'Өз есебім', custom_sub: 'Кез келген Python кодын қойыңыз — AI оның мақсатын анықтап, логикасын тексереді және жаттықтырғыш дайындайды.',
+    custom_ph: 'Бағдарлама не істеуі керек екенін сипаттаңыз (міндетті емес)…', custom_label: 'Есептің сипаттамасы',
+    custom_starter: '# Python кодыңызды осында қойыңыз немесе жазыңыз\n',
+    empty_title: 'Диагностика әлі іске қосылмаған', empty_sub: 'Трассировка, сократтық диагностика, жаттықтырғыш және дағдылар профилін алу үшін «AI арқылы тексеру» батырмасын басыңыз.',
+    panel_trace: 'Орындалу трассировкасы', trace_input: 'Кіріс деректер',
+    col_step: 'Қадам', col_line: 'Жол #', col_vars: 'Айнымалылар', col_cond: 'Шарт', col_action: 'Шығару / Әрекет',
+    prev: 'Артқа', next: 'Келесі қадам', play: 'Play Trace', pause: 'Кідірту', restart: 'Басынан', step_of: (a, b) => `${b} қадамның ${a}-сі`,
+    panel_socratic: 'Сократтық диагностика',
+    t_logic: 'Логикалық қате', t_syntax: 'Синтаксистік қате', t_edge_case: 'Шекаралық жағдай', t_optimal: 'Оңтайлы',
+    line_n: n => `${n}-жол`, guiding_q: 'Бағыттаушы сұрақ', more_hint: 'Тағы бір кеңес', show_fixed: 'Түзетілген кодты көрсету', hide_fixed: 'Түзетілген кодты жасыру',
+    goto_line: 'Редактордан көрсету', apply_fixed: 'Редакторға қою',
+    panel_trainer: 'Генеративті мини-жаттықтырғыш', trainer_sub: 'Жаттығулар сіздің қатеңіз негізінде жасалды',
+    ex1: '1-жаттығу · Бос орындарды толтырыңыз', ex2: '2-жаттығу · Қатені табыңыз',
+    check: 'Жауапты тексеру', all_ok: 'Дұрыс! Барлық бос орын дұрыс толтырылды.', some_bad: 'Белгіленген өрістерде қате бар — қайта көріңіз.',
+    show_answers: 'Жауаптарды көрсету', bug_prompt: 'Қате жіберілген жолды басыңыз', bug_ok: 'Дәл таптыңыз! Қате дәл осы жолда.', bug_bad: 'Бұл жерде емес. Тағы ойланыңыз.',
+    panel_skills: 'Алгоритмдік ойлау аналитикасы',
+    s_syntax: 'Синтаксис', s_loop_logic: 'Цикл/шарт логикасы', s_edge_cases: 'Шекаралық жағдайларды өңдеу', s_readability: 'Кодтың оқылуы',
+    recommendation: 'Ұсыныс',
+    diag_title: 'AI-диагностикалар тарихы', diag_sub: 'Осы браузердегі барлық әрекет: үкім, қате жолы және бағыттаушы сұрақ.',
+    clear: 'Тарихты тазалау', clear_confirm: 'Барлық әрекеттер тарихын өшіру керек пе?', no_history: 'Әзірге бірде-бір әрекет жоқ. Есепті ашып, «AI арқылы тексеру» батырмасын басыңыз.',
+    h_time: 'Уақыт', h_task: 'Есеп', h_verdict: 'Үкім', h_line: 'Жол', h_question: 'Бағыттаушы сұрақ', h_avg: 'Орт. дағды',
+    an_title: 'Алгоритмдік дағдылар профилі', an_sub: 'Learning analytics: барлық әрекеттер бойынша орташа мәндер мен динамика',
+    attempts: 'Әрекеттер', optimal_n: 'Оңтайлы шешімдер', avg_skill: 'Орташа деңгей', growth: 'Даму аймағы',
+    dynamics: 'Әрекеттер бойынша дағдылар динамикасы', error_types: 'Қате түрлері', per_task: 'Есептер бойынша әрекеттер',
+    an_empty: 'Әзірге дерек жоқ — кемінде бір диагностика жасаңыз.', custom_short: 'Өз',
+    net_error: 'Сервер қолжетімсіз. uvicorn іске қосылған ба?', err: 'Қате',
+  },
+  en: {
+    nav_tasks: 'Tasks', nav_diag: 'AI Diagnostics', nav_analytics: 'Skill Analytics',
+    role: 'Student Mode', custom_task: 'Custom Code',
+    contest_label: 'Contest', contest_title: 'Python: Algorithms & Debugging', status_active: 'Active',
+    pts: n => `${n} pts`, easy: 'Easy', medium: 'Medium', time_limit: 'Time limit: 1s',
+    statement: 'Statement', input_fmt: 'Input format', output_fmt: 'Output format', samples: 'Example',
+    input: 'Input', output: 'Output', copied: 'Copied',
+    banner: 'The AI assistant works in pedagogical mode: it does not give you the solution right away — it diagnoses your logic and generates guiding hints.',
+    reset_code: 'Reset', shortcut: 'Ctrl + Enter — diagnose', diagnose: 'Diagnose Code with AI', diagnosing: 'Analyzing code…',
+    loading: ['Building the execution trace…', 'Looking for the logic error…', 'Crafting a guiding question…', 'Generating the micro-trainer…', 'Assessing skills…'],
+    custom_title: 'Custom task', custom_sub: 'Paste any Python code — the AI will infer its purpose, check the logic and build a trainer.',
+    custom_ph: 'Describe what the program should do (optional)…', custom_label: 'Task description',
+    custom_starter: '# Paste or write your Python code here\n',
+    empty_title: 'No diagnosis yet', empty_sub: 'Click “Diagnose Code with AI” to get an execution trace, Socratic diagnosis, a micro-trainer and a skill profile.',
+    panel_trace: 'Execution Trace', trace_input: 'Input',
+    col_step: 'Step', col_line: 'Line #', col_vars: 'Variables', col_cond: 'Condition', col_action: 'Output / Action',
+    prev: 'Back', next: 'Next step', play: 'Play Trace', pause: 'Pause', restart: 'Restart', step_of: (a, b) => `Step ${a} of ${b}`,
+    panel_socratic: 'Socratic Diagnosis',
+    t_logic: 'Logic error', t_syntax: 'Syntax error', t_edge_case: 'Edge case', t_optimal: 'Optimal',
+    line_n: n => `Line ${n}`, guiding_q: 'Guiding question', more_hint: 'One more hint', show_fixed: 'Show fixed code', hide_fixed: 'Hide fixed code',
+    goto_line: 'Show in editor', apply_fixed: 'Paste into editor',
+    panel_trainer: 'Generative Micro-Trainer', trainer_sub: 'Exercises generated from your mistake',
+    ex1: 'Exercise 1 · Fill in the blanks', ex2: 'Exercise 2 · Bug hunt',
+    check: 'Check answer', all_ok: 'Correct! All blanks are right.', some_bad: 'Some highlighted blanks are wrong — try again.',
+    show_answers: 'Show answers', bug_prompt: 'Click the line that contains the bug', bug_ok: 'Exactly! The bug is on this line.', bug_bad: 'Not this one. Think again.',
+    panel_skills: 'Algorithmic Thinking Analytics',
+    s_syntax: 'Syntax', s_loop_logic: 'Loop & condition logic', s_edge_cases: 'Edge-case handling', s_readability: 'Code readability',
+    recommendation: 'Recommendation',
+    diag_title: 'AI Diagnosis History', diag_sub: 'All attempts in this browser: verdict, error line and guiding question.',
+    clear: 'Clear history', clear_confirm: 'Delete the whole attempt history?', no_history: 'No attempts yet. Open a task and click “Diagnose Code with AI”.',
+    h_time: 'Time', h_task: 'Task', h_verdict: 'Verdict', h_line: 'Line', h_question: 'Guiding question', h_avg: 'Avg skill',
+    an_title: 'Algorithmic Skill Profile', an_sub: 'Learning analytics: averages and progress over all attempts',
+    attempts: 'Attempts', optimal_n: 'Optimal solutions', avg_skill: 'Average level', growth: 'Growth area',
+    dynamics: 'Skill progress over attempts', error_types: 'Error types', per_task: 'Attempts per task',
+    an_empty: 'No data yet — run at least one diagnosis.', custom_short: 'Custom',
+    net_error: 'Server unreachable. Is uvicorn running?', err: 'Error',
+  },
+};
+
+const SKILL_KEYS = ['syntax', 'loop_logic', 'edge_cases', 'readability'];
+const SKILL_COLORS = { syntax: '#2563EB', loop_logic: '#7C3AED', edge_cases: '#F59E0B', readability: '#10B981' };
+const TYPE_STYLE = {
+  logic:     { pill: 'bg-red-50 text-red-700',         icon: 'bug' },
+  syntax:    { pill: 'bg-orange-50 text-orange-700',   icon: 'code-xml' },
+  edge_case: { pill: 'bg-amber-50 text-amber-700',     icon: 'triangle-alert' },
+  optimal:   { pill: 'bg-emerald-50 text-emerald-700', icon: 'circle-check' },
+};
+
+/* =========================================================================
+   State
+   ========================================================================= */
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage unavailable */ } },
+};
+
+const state = {
+  lang: store.get('genai_lang', 'ru'),
+  tasks: [],
+  current: 'A',            // task id or 'custom'
+  drafts: store.get('genai_drafts', {}),
+  customStatement: store.get('genai_custom_statement', ''),
+  result: null,            // last diagnosis for current editor
+  resultTask: null,
+  traceIdx: -1,
+  traceTimer: null,
+  loading: false,
+  view: 'tasks',
+};
+
+const t = (key, ...args) => { const v = (I18N[state.lang] || I18N.ru)[key]; return typeof v === 'function' ? v(...args) : (v ?? key); };
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const icons = () => { if (window.lucide) lucide.createIcons(); };
+
+/* =========================================================================
+   Editor
+   ========================================================================= */
+const editor = CodeMirror.fromTextArea($('#code-editor'), {
+  mode: 'python', lineNumbers: true, indentUnit: 4, tabSize: 4, indentWithTabs: false,
+  matchBrackets: true, styleActiveLine: true, viewportMargin: Infinity,
+  extraKeys: {
+    Tab: cm => cm.somethingSelected() ? cm.indentSelection('add') : cm.replaceSelection('    ', 'end'),
+    'Shift-Tab': cm => cm.indentSelection('subtract'),
+    'Ctrl-Enter': () => runDiagnosis(), 'Cmd-Enter': () => runDiagnosis(),
+  },
+});
+let markedLines = [];
+function clearMarks() {
+  markedLines.forEach(([ln, cls, where]) => editor.removeLineClass(ln, where, cls));
+  markedLines = [];
+}
+function markLine(line, cls, where = 'background') {
+  const ln = line - 1;
+  if (ln < 0 || ln >= editor.lineCount()) return;
+  editor.addLineClass(ln, where, cls);
+  markedLines.push([ln, cls, where]);
+}
+function focusLine(line) {
+  const ln = Math.max(0, Math.min(editor.lineCount() - 1, line - 1));
+  editor.scrollIntoView({ line: ln, ch: 0 }, 120);
+}
+editor.on('change', () => {
+  state.drafts[state.current] = editor.getValue();
+  store.set('genai_drafts', state.drafts);
+});
+
+/* =========================================================================
+   Rendering: static UI
+   ========================================================================= */
+function applyStaticI18n() {
+  document.documentElement.lang = state.lang === 'kz' ? 'kk' : state.lang;
+  document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll('.lang-btn').forEach(b => {
+    const on = b.dataset.lang === state.lang;
+    b.className = 'lang-btn px-2.5 py-1 rounded transition ' + (on ? 'bg-white text-[#1D4ED8] shadow-sm' : 'text-gray-500 hover:text-gray-800');
+  });
+  if (state.loading) $('#diag-label').textContent = t('diagnosing');
+}
+
+function renderTaskList() {
+  const box = $('#task-list');
+  box.innerHTML = state.tasks.map(task => `
+    <div class="task-item ${state.current === task.id ? 'active' : ''}" data-task="${task.id}">
+      <div class="task-letter">${task.id}</div>
+      <div class="flex-1 min-w-0">
+        <div class="task-title text-[13.5px] font-semibold text-gray-800 truncate">${esc(task.title[state.lang])}</div>
+        <div class="text-[11.5px] text-gray-500 truncate">${esc(task.topic[state.lang])} • ${t('pts', task.points)}</div>
+      </div>
+      <i data-lucide="chevron-right" class="text-gray-300" style="width:15px;height:15px"></i>
+    </div>`).join('');
+  box.querySelectorAll('.task-item').forEach(el => el.addEventListener('click', () => selectTask(el.dataset.task)));
+  $('#custom-btn').classList.toggle('bg-[#EFF6FF]', state.current === 'custom');
+  $('#custom-btn').classList.toggle('text-[#1D4ED8]', state.current === 'custom');
+  $('#custom-btn').classList.toggle('border-[#2563EB]', state.current === 'custom');
+  icons();
+}
+
+function renderTaskCard() {
+  const card = $('#task-card');
+  const banner = `
+    <div class="mt-5 flex items-start gap-2.5 rounded-md bg-gray-50 border border-gray-200 px-3.5 py-2.5 text-[12.5px] text-gray-500">
+      <i data-lucide="shield-check" class="text-gray-400 mt-0.5 shrink-0" style="width:15px;height:15px"></i><span>${esc(t('banner'))}</span>
+    </div>`;
+
+  if (state.current === 'custom') {
+    card.innerHTML = `
+      <div class="flex items-center gap-3">
+        <div class="task-letter" style="width:34px;height:34px"><i data-lucide="code-xml"></i></div>
+        <h1 class="text-2xl font-bold text-gray-900">${esc(t('custom_title'))}</h1>
+      </div>
+      <p class="text-sm text-gray-500 mt-2">${esc(t('custom_sub'))}</p>
+      <label class="block text-xs font-semibold uppercase tracking-wider text-gray-400 mt-5 mb-1.5">${esc(t('custom_label'))}</label>
+      <textarea id="custom-statement" rows="3" class="w-full rounded-md border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-blue-100" placeholder="${esc(t('custom_ph'))}">${esc(state.customStatement)}</textarea>
+      ${banner}`;
+    $('#custom-statement').addEventListener('input', e => { state.customStatement = e.target.value; store.set('genai_custom_statement', e.target.value); });
+    icons();
+    return;
+  }
+
+  const task = state.tasks.find(x => x.id === state.current);
+  if (!task) { card.innerHTML = ''; return; }
+  const L = state.lang;
+  const diffPill = task.difficulty === 'easy' ? 'bg-emerald-50 text-emerald-700' : 'bg-blue-50 text-blue-600';
+  const samples = task.samples.map((s, i) => `
+    <div class="grid grid-cols-2 border border-gray-200 rounded-md overflow-hidden mt-2">
+      <div class="border-r border-gray-200">
+        <div class="flex items-center justify-between px-3 h-9 bg-gray-50 border-b border-gray-200 text-xs font-semibold text-gray-600">
+          <span>${esc(t('input'))}</span>
+          <button class="copy-btn text-gray-400 hover:text-[#1D4ED8] p-1" data-copy="${esc(s.input)}" title="Copy"><i data-lucide="copy" style="width:14px;height:14px"></i></button>
+        </div>
+        <pre class="mono text-[13px] px-3 py-2.5 text-gray-800 whitespace-pre-wrap">${esc(s.input)}</pre>
+      </div>
+      <div>
+        <div class="flex items-center justify-between px-3 h-9 bg-gray-50 border-b border-gray-200 text-xs font-semibold text-gray-600">
+          <span>${esc(t('output'))}</span>
+          <button class="copy-btn text-gray-400 hover:text-[#1D4ED8] p-1" data-copy="${esc(s.output)}" title="Copy"><i data-lucide="copy" style="width:14px;height:14px"></i></button>
+        </div>
+        <pre class="mono text-[13px] px-3 py-2.5 text-gray-800 whitespace-pre-wrap">${esc(s.output)}</pre>
+      </div>
+    </div>`).join('');
+
+  card.innerHTML = `
+    <div class="flex items-center gap-3">
+      <div class="task-letter" style="width:34px;height:34px;font-size:15px;background:#1D4ED8;color:#fff;border-color:#1D4ED8">${task.id}</div>
+      <h1 class="text-2xl font-bold text-gray-900">${esc(task.title[L])}</h1>
+    </div>
+    <div class="flex flex-wrap items-center gap-2 mt-3 text-[12.5px]">
+      <span class="flex items-center gap-1 text-gray-600"><i data-lucide="tag" style="width:13px;height:13px"></i>${esc(task.topic[L])}</span>
+      <span class="text-gray-300">|</span>
+      <span class="px-2 py-0.5 rounded-full font-medium ${diffPill}">${esc(t(task.difficulty))}</span>
+      <span class="px-2 py-0.5 rounded-full font-medium bg-gray-100 text-gray-700">${esc(t('pts', task.points))}</span>
+      <span class="flex items-center gap-1 text-gray-500"><i data-lucide="timer" style="width:13px;height:13px"></i>${esc(t('time_limit'))}</span>
+    </div>
+    <div class="mt-5 text-[14.5px] leading-relaxed text-gray-800">${esc(task.statement[L])}</div>
+    <h3 class="text-sm font-semibold text-gray-900 mt-5 mb-1">${esc(t('input_fmt'))}</h3>
+    <p class="text-[14px] text-gray-700 leading-relaxed">${esc(task.input_format[L])}</p>
+    <h3 class="text-sm font-semibold text-gray-900 mt-4 mb-1">${esc(t('output_fmt'))}</h3>
+    <p class="text-[14px] text-gray-700 leading-relaxed">${esc(task.output_format[L])}</p>
+    <h3 class="text-sm font-semibold text-gray-900 mt-5">${esc(t('samples'))}</h3>
+    ${samples}
+    ${banner}`;
+
+  card.querySelectorAll('.copy-btn').forEach(btn => btn.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(btn.dataset.copy); } catch { /* clipboard blocked */ }
+    btn.innerHTML = '<i data-lucide="check" style="width:14px;height:14px;color:#10B981"></i>';
+    icons(); toast(t('copied'), 'ok');
+    setTimeout(() => { btn.innerHTML = '<i data-lucide="copy" style="width:14px;height:14px"></i>'; icons(); }, 1400);
+  }));
+  icons();
+}
+
+function selectTask(id) {
+  if (state.loading) return;
+  stopTrace();
+  state.current = id;
+  store.set('genai_current', id);
+  const task = state.tasks.find(x => x.id === id);
+  const starter = id === 'custom' ? t('custom_starter') : (task ? task.starter_code : '');
+  editor.setValue(state.drafts[id] ?? starter);
+  clearMarks();
+  state.result = null; state.resultTask = null;
+  renderTaskList(); renderTaskCard(); renderResults();
+  if (state.view !== 'tasks') switchView('tasks');
+}
+
+/* =========================================================================
+   Diagnosis request
+   ========================================================================= */
+let loadingTimer = null;
+async function runDiagnosis() {
+  if (state.loading) return;
+  const code = editor.getValue();
+  if (!code.trim()) { editor.focus(); return; }
+  state.loading = true;
+  stopTrace(); clearMarks();
+  const btn = $('#diagnose-btn');
+  btn.disabled = true;
+  $('#diag-label').textContent = t('diagnosing');
+  $('#diag-icon').outerHTML = '<i data-lucide="loader-circle" id="diag-icon" class="spin"></i>';
+  icons();
+  renderLoading();
+
+  try {
+    const res = await fetch('/api/diagnose', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        code, language: state.lang,
+        task_id: state.current === 'custom' ? null : state.current,
+        custom_statement: state.current === 'custom' ? state.customStatement : null,
+      }),
+    });
+    let data = null;
+    try { data = await res.json(); } catch { /* non-JSON */ }
+    if (!res.ok) {
+      const detail = data && (typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail));
+      throw new Error(detail || `HTTP ${res.status}`);
+    }
+    state.result = data; state.resultTask = state.current; state.traceIdx = -1;
+    saveAttempt(data);
+    renderResults();
+    if (data.diagnosis && data.diagnosis.line) {
+      markLine(data.diagnosis.line, 'cm-error-line');
+      markLine(data.diagnosis.line, 'cm-error-gutter', 'gutter');
+    }
+    setTimeout(() => $('#results').scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+  } catch (e) {
+    const msg = e instanceof TypeError ? t('net_error') : e.message;
+    renderError(msg);
+    toast(msg, 'err');
+  } finally {
+    state.loading = false;
+    clearInterval(loadingTimer);
+    btn.disabled = false;
+    $('#diag-label').textContent = t('diagnose');
+    $('#diag-icon').outerHTML = '<i data-lucide="sparkles" id="diag-icon"></i>';
+    icons();
+  }
+}
+
+/* =========================================================================
+   Rendering: results
+   ========================================================================= */
+function panelHead(icon, title, num, extra = '') {
+  return `
+    <div class="flex items-center justify-between px-5 h-12 border-b border-gray-200">
+      <div class="flex items-center gap-2.5">
+        <span class="w-6 h-6 rounded-md bg-[#EFF6FF] text-[#1D4ED8] text-xs font-bold flex items-center justify-center">${num}</span>
+        <i data-lucide="${icon}" class="text-gray-400"></i>
+        <h2 class="text-[15px] font-semibold text-gray-900">${esc(title)}</h2>
+      </div>${extra}
+    </div>`;
+}
+
+function renderLoading() {
+  const msgs = t('loading');
+  let i = 0;
+  $('#results').innerHTML = `
+    <div class="card p-6 fade-in">
+      <div class="flex items-center gap-3 text-sm text-gray-600 mb-5">
+        <i data-lucide="loader-circle" class="spin text-[#2563EB]"></i><span id="loading-msg">${esc(msgs[0])}</span>
+      </div>
+      <div class="space-y-3">
+        <div class="shimmer h-5 w-1/3"></div><div class="shimmer h-24 w-full"></div>
+        <div class="grid grid-cols-2 gap-3"><div class="shimmer h-28"></div><div class="shimmer h-28"></div></div>
+      </div>
+    </div>`;
+  icons();
+  clearInterval(loadingTimer);
+  loadingTimer = setInterval(() => { i = (i + 1) % msgs.length; const el = $('#loading-msg'); if (el) el.textContent = msgs[i]; }, 2200);
+}
+
+function renderError(msg) {
+  $('#results').innerHTML = `
+    <div class="card p-5 border-red-200 bg-red-50/40 fade-in flex items-start gap-3">
+      <i data-lucide="circle-alert" class="text-red-500 mt-0.5 shrink-0"></i>
+      <div><div class="font-semibold text-red-700 text-sm">${esc(t('err'))}</div><div class="text-sm text-red-700/90 mt-0.5">${esc(msg)}</div></div>
+    </div>`;
+  icons();
+}
+
+function renderResults() {
+  const box = $('#results');
+  const r = state.result;
+  if (!r || state.resultTask !== state.current) {
+    box.innerHTML = `
+      <div class="card p-8 text-center">
+        <div class="w-11 h-11 rounded-full bg-[#EFF6FF] text-[#1D4ED8] mx-auto flex items-center justify-center"><i data-lucide="sparkles"></i></div>
+        <div class="font-semibold text-gray-800 mt-3">${esc(t('empty_title'))}</div>
+        <div class="text-sm text-gray-500 mt-1 max-w-lg mx-auto">${esc(t('empty_sub'))}</div>
+      </div>`;
+    icons(); return;
+  }
+  box.innerHTML = `
+    <div class="card px-5 py-3.5 text-sm text-gray-700 flex items-start gap-2.5 fade-in">
+      <i data-lucide="message-square-text" class="text-[#2563EB] mt-0.5 shrink-0"></i><span>${esc(r.summary)}</span>
+    </div>
+    ${traceHTML(r)}
+    <div class="grid grid-cols-1 xl:grid-cols-2 gap-5">${socraticHTML(r)}${skillsHTML(r)}</div>
+    ${trainerHTML(r)}`;
+  bindTrace(); bindSocratic(); bindTrainer();
+  icons();
+  requestAnimationFrame(() => document.querySelectorAll('.bar-fill').forEach(b => { b.style.width = b.dataset.w + '%'; }));
+}
+
+/* ---------- 1. Trace ---------- */
+function traceHTML(r) {
+  const rows = (r.trace || []).map((s, i) => `
+    <tr class="trace-row border-t border-gray-100" data-i="${i}">
+      <td class="px-4 py-2 text-gray-500 font-medium">${esc(s.step)}</td>
+      <td class="px-4 py-2"><span class="mono text-[12px] px-1.5 py-0.5 rounded bg-gray-100 text-gray-700">${s.line ?? '—'}</span></td>
+      <td class="px-4 py-2 mono text-[12.5px] text-gray-800">${esc(s.variables || '—')}</td>
+      <td class="px-4 py-2 mono text-[12.5px] text-gray-700">${esc(s.condition || '—')}</td>
+      <td class="px-4 py-2 text-[13px] text-gray-700">${esc(s.action || '—')}</td>
+    </tr>`).join('');
+  const controls = `
+    <div class="flex items-center gap-1.5">
+      <span id="trace-counter" class="text-xs text-gray-500 mr-2"></span>
+      <button id="tr-restart" class="tr-btn" title="${esc(t('restart'))}"><i data-lucide="rotate-ccw" style="width:14px;height:14px"></i></button>
+      <button id="tr-prev" class="tr-btn"><i data-lucide="chevron-left" style="width:14px;height:14px"></i><span>${esc(t('prev'))}</span></button>
+      <button id="tr-next" class="tr-btn"><span>${esc(t('next'))}</span><i data-lucide="chevron-right" style="width:14px;height:14px"></i></button>
+      <button id="tr-play" class="tr-btn tr-primary"><i data-lucide="play" style="width:14px;height:14px"></i><span>${esc(t('play'))}</span></button>
+    </div>`;
+  return `
+    <section class="card overflow-hidden fade-in">
+      ${panelHead('list-ordered', t('panel_trace'), 1, controls)}
+      ${r.trace_input ? `<div class="px-5 py-2.5 border-b border-gray-100 bg-gray-50/60 flex items-start gap-3 text-xs">
+          <span class="font-semibold text-gray-500 uppercase tracking-wider pt-0.5">${esc(t('trace_input'))}</span>
+          <pre class="mono text-[12.5px] text-gray-800 whitespace-pre-wrap">${esc(r.trace_input)}</pre></div>` : ''}
+      <div class="overflow-x-auto scroll-thin max-h-[420px] overflow-y-auto">
+        <table class="w-full text-sm">
+          <thead class="bg-gray-50 text-[11.5px] uppercase tracking-wider text-gray-500 sticky top-0">
+            <tr>
+              <th class="text-left font-semibold px-4 py-2 w-16">${esc(t('col_step'))}</th>
+              <th class="text-left font-semibold px-4 py-2 w-24">${esc(t('col_line'))}</th>
+              <th class="text-left font-semibold px-4 py-2">${esc(t('col_vars'))}</th>
+              <th class="text-left font-semibold px-4 py-2">${esc(t('col_cond'))}</th>
+              <th class="text-left font-semibold px-4 py-2">${esc(t('col_action'))}</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+    </section>
+    <style>
+      .tr-btn { display:inline-flex; align-items:center; gap:4px; font-size:12px; font-weight:500; color:#374151; border:1px solid #E5E7EB; background:#fff; border-radius:6px; padding:5px 9px; }
+      .tr-btn:hover { background:#F9FAFB; } .tr-btn:disabled { opacity:.4; cursor:not-allowed; }
+      .tr-primary { background:#1D4ED8; color:#fff; border-color:#1D4ED8; } .tr-primary:hover { background:#1E40AF; }
+    </style>`;
+}
+
+function setTraceStep(i) {
+  const steps = (state.result && state.result.trace) || [];
+  if (!steps.length) return;
+  state.traceIdx = Math.max(-1, Math.min(steps.length - 1, i));
+  document.querySelectorAll('.trace-row').forEach(row => {
+    const ri = +row.dataset.i;
+    row.classList.toggle('active', ri === state.traceIdx);
+    row.classList.toggle('past', ri < state.traceIdx);
+  });
+  // editor highlight: keep error marks, replace trace mark
+  markedLines = markedLines.filter(([ln, cls, where]) => { if (cls === 'cm-trace-line') { editor.removeLineClass(ln, where, cls); return false; } return true; });
+  const cur = steps[state.traceIdx];
+  if (cur && cur.line) { markLine(cur.line, 'cm-trace-line'); focusLine(cur.line); }
+  const activeRow = document.querySelector('.trace-row.active');
+  if (activeRow) activeRow.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  const counter = $('#trace-counter');
+  if (counter) counter.textContent = state.traceIdx >= 0 ? t('step_of', state.traceIdx + 1, steps.length) : t('step_of', 0, steps.length);
+  if ($('#tr-prev')) $('#tr-prev').disabled = state.traceIdx <= 0;
+  if ($('#tr-next')) $('#tr-next').disabled = state.traceIdx >= steps.length - 1;
+}
+
+function stopTrace() {
+  clearInterval(state.traceTimer); state.traceTimer = null;
+  const p = $('#tr-play');
+  if (p) { p.innerHTML = `<i data-lucide="play" style="width:14px;height:14px"></i><span>${esc(t('play'))}</span>`; icons(); }
+}
+
+function bindTrace() {
+  const steps = (state.result && state.result.trace) || [];
+  if (!$('#tr-next')) return;
+  $('#tr-next').onclick = () => { stopTrace(); setTraceStep(state.traceIdx + 1); };
+  $('#tr-prev').onclick = () => { stopTrace(); setTraceStep(state.traceIdx - 1); };
+  $('#tr-restart').onclick = () => { stopTrace(); setTraceStep(0); };
+  $('#tr-play').onclick = () => {
+    if (state.traceTimer) { stopTrace(); return; }
+    if (state.traceIdx >= steps.length - 1) setTraceStep(-1);
+    $('#tr-play').innerHTML = `<i data-lucide="pause" style="width:14px;height:14px"></i><span>${esc(t('pause'))}</span>`; icons();
+    setTraceStep(state.traceIdx + 1);
+    state.traceTimer = setInterval(() => {
+      if (state.traceIdx >= steps.length - 1) { stopTrace(); return; }
+      setTraceStep(state.traceIdx + 1);
+    }, 1100);
+  };
+  document.querySelectorAll('.trace-row').forEach(row => row.addEventListener('click', () => { stopTrace(); setTraceStep(+row.dataset.i); }));
+  setTraceStep(state.traceIdx);
+}
+
+/* ---------- 2. Socratic diagnosis ---------- */
+function socraticHTML(r) {
+  const d = r.diagnosis;
+  const st = TYPE_STYLE[d.error_type] || TYPE_STYLE.logic;
+  return `
+    <section class="card overflow-hidden fade-in flex flex-col">
+      ${panelHead('brain', t('panel_socratic'), 2)}
+      <div class="p-5 flex flex-col gap-4 flex-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${st.pill}"><i data-lucide="${st.icon}" style="width:13px;height:13px"></i>${esc(t('t_' + d.error_type))}</span>
+          ${d.line ? `<button id="goto-line" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-700 hover:bg-[#EFF6FF] hover:text-[#1D4ED8]" title="${esc(t('goto_line'))}"><i data-lucide="locate-fixed" style="width:13px;height:13px"></i>${esc(t('line_n', d.line))}</button>` : ''}
+        </div>
+        <div>
+          <div class="font-semibold text-gray-900">${esc(d.title)}</div>
+          <p class="text-sm text-gray-600 mt-1 leading-relaxed">${esc(d.explanation)}</p>
+        </div>
+        <div class="rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] p-4">
+          <div class="flex items-center gap-1.5 text-[11.5px] font-bold uppercase tracking-wider text-[#1D4ED8]"><i data-lucide="circle-help" style="width:14px;height:14px"></i>${esc(t('guiding_q'))}</div>
+          <p class="text-[14.5px] text-gray-900 mt-1.5 leading-relaxed font-medium">${esc(d.socratic_question)}</p>
+        </div>
+        ${d.hint ? `
+        <div>
+          <button id="hint-toggle" class="text-sm font-medium text-[#1D4ED8] hover:underline inline-flex items-center gap-1"><i data-lucide="lightbulb" style="width:14px;height:14px"></i>${esc(t('more_hint'))}</button>
+          <p id="hint-text" class="hidden text-sm text-gray-700 mt-2 pl-3 border-l-2 border-amber-300 leading-relaxed">${esc(d.hint)}</p>
+        </div>` : ''}
+        ${d.fixed_code ? `
+        <div class="mt-auto pt-2 border-t border-gray-100">
+          <button id="fixed-toggle" class="w-full flex items-center justify-between text-sm font-medium text-gray-700 hover:text-gray-900 py-1">
+            <span class="inline-flex items-center gap-1.5"><i data-lucide="eye" style="width:14px;height:14px"></i><span id="fixed-label">${esc(t('show_fixed'))}</span></span>
+            <i data-lucide="chevron-down" id="fixed-chev" style="width:15px;height:15px;transition:transform .2s"></i>
+          </button>
+          <div id="fixed-box" class="hidden mt-2">
+            <pre class="mono text-[12.5px] bg-gray-50 border border-gray-200 rounded-md p-3 overflow-x-auto scroll-thin text-gray-800">${esc(d.fixed_code)}</pre>
+            <button id="apply-fixed" class="mt-2 text-xs inline-flex items-center gap-1 text-gray-500 hover:text-[#1D4ED8]"><i data-lucide="clipboard-paste" style="width:13px;height:13px"></i>${esc(t('apply_fixed'))}</button>
+          </div>
+        </div>` : ''}
+      </div>
+    </section>`;
+}
+
+function bindSocratic() {
+  const d = state.result.diagnosis;
+  const g = $('#goto-line'); if (g) g.onclick = () => { focusLine(d.line); editor.focus(); editor.setCursor({ line: d.line - 1, ch: 0 }); window.scrollTo({ top: $('#editor-wrap').getBoundingClientRect().top + scrollY - 90, behavior: 'smooth' }); };
+  const h = $('#hint-toggle'); if (h) h.onclick = () => $('#hint-text').classList.toggle('hidden');
+  const f = $('#fixed-toggle');
+  if (f) f.onclick = () => {
+    const box = $('#fixed-box'); const open = box.classList.toggle('hidden') === false;
+    $('#fixed-label').textContent = t(open ? 'hide_fixed' : 'show_fixed');
+    $('#fixed-chev').style.transform = open ? 'rotate(180deg)' : '';
+  };
+  const a = $('#apply-fixed'); if (a) a.onclick = () => { editor.setValue(d.fixed_code); clearMarks(); };
+}
+
+/* ---------- 3. Micro-trainer ---------- */
+function trainerHTML(r) {
+  const fb = r.trainer.fill_blanks, bh = r.trainer.bug_hunt;
+  const parts = fb.code.split(/\[\[(\d+)\]\]/);
+  let codeHTML = '';
+  parts.forEach((p, i) => {
+    if (i % 2 === 0) codeHTML += esc(p);
+    else {
+      const k = +p - 1;
+      const longest = Math.max(3, ...((fb.answers[k] || ['']).map(a => a.length)));
+      codeHTML += `<input class="blank-input" data-k="${k}" style="width:${longest + 3}ch" autocomplete="off" spellcheck="false">`;
+    }
+  });
+  const bugLines = bh.lines.map((ln, i) => `
+    <div class="bug-line" data-n="${i + 1}">
+      <span class="mono text-[12px] text-gray-400 w-8 text-right pr-3 py-1 select-none border-r border-gray-200">${i + 1}</span>
+      <pre class="mono text-[13px] text-gray-800 pl-3 py-1 flex-1">${esc(ln) || ' '}</pre>
+    </div>`).join('');
+  return `
+    <section class="card overflow-hidden fade-in">
+      ${panelHead('dumbbell', t('panel_trainer'), 3, `<span class="text-xs text-gray-500 flex items-center gap-1"><i data-lucide="wand-sparkles" style="width:13px;height:13px"></i>${esc(t('trainer_sub'))}</span>`)}
+      <div class="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-gray-200">
+        <div class="p-5">
+          <div class="text-[13px] font-semibold text-gray-900">${esc(t('ex1'))}</div>
+          <p class="text-sm text-gray-600 mt-1">${esc(fb.instruction)}</p>
+          <pre class="mono text-[13px] leading-[2] bg-gray-50 border border-gray-200 rounded-md p-3 mt-3 overflow-x-auto scroll-thin text-gray-800">${codeHTML}</pre>
+          <div class="flex items-center gap-3 mt-3">
+            <button id="fb-check" class="bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-semibold px-3.5 py-2 rounded-md">${esc(t('check'))}</button>
+            <button id="fb-show" class="text-xs text-gray-500 hover:text-gray-800">${esc(t('show_answers'))}</button>
+          </div>
+          <div id="fb-result" class="hidden mt-3 text-sm rounded-md px-3 py-2"></div>
+          <p id="fb-expl" class="hidden mt-2 text-sm text-gray-600 leading-relaxed">${esc(fb.explanation)}</p>
+        </div>
+        <div class="p-5">
+          <div class="text-[13px] font-semibold text-gray-900">${esc(t('ex2'))}</div>
+          <p class="text-sm text-gray-600 mt-1">${esc(bh.instruction)}</p>
+          <div class="text-xs text-gray-400 mt-2 flex items-center gap-1"><i data-lucide="mouse-pointer-click" style="width:13px;height:13px"></i>${esc(t('bug_prompt'))}</div>
+          <div id="bug-box" class="bg-gray-50 border border-gray-200 rounded-md py-1 mt-2 overflow-x-auto scroll-thin">${bugLines}</div>
+          <div id="bh-result" class="hidden mt-3 text-sm rounded-md px-3 py-2"></div>
+          <p id="bh-expl" class="hidden mt-2 text-sm text-gray-600 leading-relaxed">${esc(bh.explanation)}</p>
+        </div>
+      </div>
+    </section>`;
+}
+
+const norm = s => String(s).replace(/\s+/g, '').replace(/"/g, "'").toLowerCase();
+function bindTrainer() {
+  const fb = state.result.trainer.fill_blanks, bh = state.result.trainer.bug_hunt;
+  const inputs = [...document.querySelectorAll('.blank-input')];
+  inputs.forEach(inp => inp.addEventListener('keydown', e => { if (e.key === 'Enter') $('#fb-check').click(); }));
+  inputs.forEach(inp => inp.addEventListener('input', () => inp.classList.remove('ok', 'bad')));
+  const showFb = (ok) => {
+    const r = $('#fb-result'); r.classList.remove('hidden');
+    r.className = 'mt-3 text-sm rounded-md px-3 py-2 ' + (ok ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700');
+    r.textContent = ok ? t('all_ok') : t('some_bad');
+  };
+  $('#fb-check').onclick = () => {
+    let all = true;
+    inputs.forEach(inp => {
+      const k = +inp.dataset.k;
+      const ok = (fb.answers[k] || []).some(a => norm(a) === norm(inp.value)) && inp.value.trim() !== '';
+      inp.classList.toggle('ok', ok); inp.classList.toggle('bad', !ok);
+      if (!ok) all = false;
+    });
+    showFb(all);
+    if (all) $('#fb-expl').classList.remove('hidden');
+  };
+  $('#fb-show').onclick = () => {
+    inputs.forEach(inp => { inp.value = (fb.answers[+inp.dataset.k] || [''])[0]; inp.classList.add('ok'); inp.classList.remove('bad'); });
+    $('#fb-expl').classList.remove('hidden');
+  };
+
+  let solved = false;
+  document.querySelectorAll('.bug-line').forEach(el => el.addEventListener('click', () => {
+    if (solved) return;
+    const n = +el.dataset.n, ok = n === bh.bug_line;
+    const r = $('#bh-result'); r.classList.remove('hidden');
+    r.className = 'mt-3 text-sm rounded-md px-3 py-2 ' + (ok ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700');
+    r.textContent = ok ? t('bug_ok') : t('bug_bad');
+    if (ok) {
+      solved = true;
+      el.classList.add('ok');
+      document.querySelectorAll('.bug-line').forEach(x => { x.classList.add('locked'); if (x !== el) x.classList.remove('bad'); });
+      $('#bh-expl').classList.remove('hidden');
+    } else {
+      el.classList.add('bad');
+    }
+  }));
+}
+
+/* ---------- 4. Skills ---------- */
+function barsHTML(skills) {
+  return SKILL_KEYS.map(k => {
+    const v = Math.round(skills[k] ?? 0);
+    const tone = v >= 75 ? 'text-emerald-600' : v >= 50 ? 'text-amber-600' : 'text-red-600';
+    return `
+      <div>
+        <div class="flex items-center justify-between text-sm mb-1.5">
+          <span class="text-gray-700 font-medium">${esc(t('s_' + k))}</span>
+          <span class="font-semibold ${tone} tabular-nums">${v}%</span>
+        </div>
+        <div class="h-2 rounded-full bg-gray-100 overflow-hidden"><div class="bar-fill h-full rounded-full" style="width:0;background:${SKILL_COLORS[k]}" data-w="${v}"></div></div>
+      </div>`;
+  }).join('');
+}
+function skillsHTML(r) {
+  return `
+    <section class="card overflow-hidden fade-in flex flex-col">
+      ${panelHead('activity', t('panel_skills'), 4)}
+      <div class="p-5 flex flex-col gap-4 flex-1">
+        ${barsHTML(r.skills)}
+        <div class="mt-auto rounded-lg bg-gray-50 border border-gray-200 p-4">
+          <div class="flex items-center gap-1.5 text-[11.5px] font-bold uppercase tracking-wider text-gray-500"><i data-lucide="graduation-cap" style="width:14px;height:14px"></i>${esc(t('recommendation'))}</div>
+          <p class="text-sm text-gray-700 mt-1.5 leading-relaxed">${esc(r.skills.recommendation)}</p>
+        </div>
+      </div>
+    </section>`;
+}
+
+/* =========================================================================
+   Attempt history (learning analytics, stored locally)
+   ========================================================================= */
+function saveAttempt(r) {
+  const list = store.get('genai_attempts', []);
+  list.push({
+    ts: Date.now(), task: state.current, lang: state.lang,
+    type: r.diagnosis.error_type, line: r.diagnosis.line, question: r.diagnosis.socratic_question,
+    skills: Object.fromEntries(SKILL_KEYS.map(k => [k, r.skills[k]])),
+  });
+  store.set('genai_attempts', list.slice(-200));
+}
+const taskName = id => {
+  if (id === 'custom') return t('custom_short');
+  const task = state.tasks.find(x => x.id === id);
+  return task ? `${id}. ${task.title[state.lang]}` : id;
+};
+const avgOf = s => Math.round(SKILL_KEYS.reduce((a, k) => a + (s[k] || 0), 0) / SKILL_KEYS.length);
+
+function renderHistory() {
+  const list = store.get('genai_attempts', []).slice().reverse();
+  const wrap = $('#history-wrap');
+  if (!list.length) { wrap.innerHTML = `<div class="text-sm text-gray-500 py-10 text-center">${esc(t('no_history'))}</div>`; return; }
+  const locale = state.lang === 'en' ? 'en-GB' : state.lang === 'kz' ? 'kk-KZ' : 'ru-RU';
+  wrap.innerHTML = `
+    <div class="overflow-x-auto border border-gray-200 rounded-lg">
+      <table class="w-full text-sm">
+        <thead class="bg-gray-50 text-[11.5px] uppercase tracking-wider text-gray-500">
+          <tr>
+            <th class="text-left font-semibold px-4 py-2.5">${esc(t('h_time'))}</th>
+            <th class="text-left font-semibold px-4 py-2.5">${esc(t('h_task'))}</th>
+            <th class="text-left font-semibold px-4 py-2.5">${esc(t('h_verdict'))}</th>
+            <th class="text-left font-semibold px-4 py-2.5">${esc(t('h_line'))}</th>
+            <th class="text-left font-semibold px-4 py-2.5">${esc(t('h_question'))}</th>
+            <th class="text-right font-semibold px-4 py-2.5">${esc(t('h_avg'))}</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${list.map(a => `
+            <tr class="border-t border-gray-100 hover:bg-gray-50 cursor-pointer" data-task="${esc(a.task)}">
+              <td class="px-4 py-2.5 text-gray-500 whitespace-nowrap tabular-nums">${esc(new Date(a.ts).toLocaleString(locale, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))}</td>
+              <td class="px-4 py-2.5 font-medium text-gray-800 whitespace-nowrap">${esc(taskName(a.task))}</td>
+              <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded-full text-xs font-semibold ${(TYPE_STYLE[a.type] || TYPE_STYLE.logic).pill}">${esc(t('t_' + a.type))}</span></td>
+              <td class="px-4 py-2.5 mono text-xs text-gray-600">${a.line ?? '—'}</td>
+              <td class="px-4 py-2.5 text-gray-600 max-w-xl">${esc(a.question)}</td>
+              <td class="px-4 py-2.5 text-right font-semibold tabular-nums text-gray-800">${avgOf(a.skills)}%</td>
+            </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>`;
+  wrap.querySelectorAll('tr[data-task]').forEach(tr => tr.addEventListener('click', () => selectTask(tr.dataset.task)));
+}
+
+function lineChartSVG(list) {
+  const W = 640, H = 220, P = { l: 34, r: 12, t: 12, b: 26 };
+  const n = list.length;
+  const x = i => P.l + (n === 1 ? (W - P.l - P.r) / 2 : i * (W - P.l - P.r) / (n - 1));
+  const y = v => P.t + (1 - v / 100) * (H - P.t - P.b);
+  let grid = '';
+  [0, 25, 50, 75, 100].forEach(v => {
+    grid += `<line x1="${P.l}" x2="${W - P.r}" y1="${y(v)}" y2="${y(v)}" stroke="#F3F4F6"/>
+             <text x="${P.l - 6}" y="${y(v) + 4}" font-size="10" text-anchor="end" fill="#9CA3AF">${v}</text>`;
+  });
+  const step = Math.max(1, Math.ceil(n / 12));
+  list.forEach((_, i) => { if (i % step === 0 || i === n - 1) grid += `<text x="${x(i)}" y="${H - 8}" font-size="10" text-anchor="middle" fill="#9CA3AF">${i + 1}</text>`; });
+  const lines = SKILL_KEYS.map(k => {
+    const pts = list.map((a, i) => `${x(i)},${y(a.skills[k] || 0)}`).join(' ');
+    const dots = list.map((a, i) => `<circle cx="${x(i)}" cy="${y(a.skills[k] || 0)}" r="3" fill="#fff" stroke="${SKILL_COLORS[k]}" stroke-width="2"><title>${esc(t('s_' + k))}: ${a.skills[k]}%</title></circle>`).join('');
+    return `<polyline points="${pts}" fill="none" stroke="${SKILL_COLORS[k]}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>${dots}`;
+  }).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" class="w-full h-auto">${grid}${lines}</svg>`;
+}
+
+function renderAnalytics() {
+  const list = store.get('genai_attempts', []);
+  const wrap = $('#analytics-wrap');
+  const header = `
+    <div class="card p-6">
+      <h1 class="text-2xl font-bold text-gray-900">${esc(t('an_title'))}</h1>
+      <p class="text-sm text-gray-500 mt-1">${esc(t('an_sub'))}</p>
+    </div>`;
+  if (!list.length) { wrap.innerHTML = header + `<div class="card p-10 text-center text-sm text-gray-500">${esc(t('an_empty'))}</div>`; return; }
+
+  const avg = Object.fromEntries(SKILL_KEYS.map(k => [k, Math.round(list.reduce((s, a) => s + (a.skills[k] || 0), 0) / list.length)]));
+  const overall = avgOf(avg);
+  const weakest = SKILL_KEYS.reduce((m, k) => avg[k] < avg[m] ? k : m, SKILL_KEYS[0]);
+  const optimal = list.filter(a => a.type === 'optimal').length;
+  const typeCounts = ['logic', 'syntax', 'edge_case', 'optimal'].map(k => [k, list.filter(a => a.type === k).length]);
+  const taskCounts = {};
+  list.forEach(a => { taskCounts[a.task] = (taskCounts[a.task] || 0) + 1; });
+
+  const stat = (icon, label, value, sub = '') => `
+    <div class="card p-5">
+      <div class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-gray-400"><i data-lucide="${icon}" style="width:14px;height:14px"></i>${esc(label)}</div>
+      <div class="text-2xl font-bold text-gray-900 mt-2 tabular-nums">${value}</div>${sub ? `<div class="text-xs text-gray-500 mt-0.5">${sub}</div>` : ''}
+    </div>`;
+
+  wrap.innerHTML = header + `
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-5">
+      ${stat('repeat', t('attempts'), list.length)}
+      ${stat('circle-check', t('optimal_n'), optimal, `${Math.round(optimal * 100 / list.length)}%`)}
+      ${stat('gauge', t('avg_skill'), overall + '%')}
+      ${stat('target', t('growth'), `<span class="text-lg">${esc(t('s_' + weakest))}</span>`, `${avg[weakest]}%`)}
+    </div>
+    <div class="grid grid-cols-1 xl:grid-cols-3 gap-5">
+      <div class="card overflow-hidden xl:col-span-2">
+        ${panelHead('trending-up', t('dynamics'), '↗')}
+        <div class="p-5">
+          ${lineChartSVG(list.slice(-30))}
+          <div class="flex flex-wrap gap-4 mt-3 text-xs text-gray-600">
+            ${SKILL_KEYS.map(k => `<span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm" style="background:${SKILL_COLORS[k]}"></span>${esc(t('s_' + k))}</span>`).join('')}
+          </div>
+        </div>
+      </div>
+      <div class="card overflow-hidden">
+        ${panelHead('activity', t('avg_skill'), 'Ø')}
+        <div class="p-5 flex flex-col gap-4">${barsHTML(avg)}</div>
+      </div>
+    </div>
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div class="card overflow-hidden">
+        ${panelHead('pie-chart', t('error_types'), '#')}
+        <div class="p-5 flex flex-col gap-3">
+          ${typeCounts.map(([k, c]) => `
+            <div class="flex items-center gap-3">
+              <span class="w-40 shrink-0"><span class="px-2 py-0.5 rounded-full text-xs font-semibold ${TYPE_STYLE[k].pill}">${esc(t('t_' + k))}</span></span>
+              <div class="flex-1 h-2 rounded-full bg-gray-100 overflow-hidden"><div class="bar-fill h-full rounded-full bg-gray-700" style="width:0" data-w="${Math.round(c * 100 / list.length)}"></div></div>
+              <span class="w-8 text-right text-sm font-semibold tabular-nums">${c}</span>
+            </div>`).join('')}
+        </div>
+      </div>
+      <div class="card overflow-hidden">
+        ${panelHead('list-checks', t('per_task'), '#')}
+        <div class="p-5 flex flex-col gap-2">
+          ${Object.entries(taskCounts).sort().map(([id, c]) => `
+            <div class="flex items-center justify-between text-sm py-1.5 border-b border-gray-100 last:border-0">
+              <span class="text-gray-700">${esc(taskName(id))}</span><span class="font-semibold tabular-nums">${c}</span>
+            </div>`).join('')}
+        </div>
+      </div>
+    </div>`;
+  icons();
+  requestAnimationFrame(() => wrap.querySelectorAll('.bar-fill').forEach(b => { b.style.width = b.dataset.w + '%'; }));
+}
+
+/* =========================================================================
+   Navigation, language, toast
+   ========================================================================= */
+function switchView(v) {
+  state.view = v;
+  document.querySelectorAll('.nav-tab').forEach(b => b.classList.toggle('active', b.dataset.view === v));
+  document.querySelectorAll('.view').forEach(el => el.classList.toggle('hidden', el.id !== 'view-' + v));
+  if (v === 'diag') renderHistory();
+  if (v === 'analytics') renderAnalytics();
+  if (v === 'tasks') setTimeout(() => editor.refresh(), 0);
+  window.scrollTo({ top: 0 });
+}
+
+function setLang(l) {
+  state.lang = l; store.set('genai_lang', l);
+  applyStaticI18n(); renderTaskList(); renderTaskCard();
+  if (!state.loading) renderResults();
+  if (state.view === 'diag') renderHistory();
+  if (state.view === 'analytics') renderAnalytics();
+}
+
+let toastTimer = null;
+function toast(msg, kind = 'ok') {
+  const el = $('#toast');
+  el.innerHTML = `<i data-lucide="${kind === 'ok' ? 'circle-check' : 'circle-alert'}" class="${kind === 'ok' ? 'text-emerald-500' : 'text-red-500'} shrink-0 mt-0.5"></i><span>${esc(msg)}</span>`;
+  el.classList.remove('hidden'); icons();
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.add('hidden'), kind === 'ok' ? 1600 : 6000);
+}
+
+document.querySelectorAll('.nav-tab').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
+document.querySelectorAll('.lang-btn').forEach(b => b.addEventListener('click', () => setLang(b.dataset.lang)));
+$('#custom-btn').addEventListener('click', () => selectTask('custom'));
+$('#diagnose-btn').addEventListener('click', runDiagnosis);
+$('#reset-code').addEventListener('click', () => {
+  const task = state.tasks.find(x => x.id === state.current);
+  editor.setValue(state.current === 'custom' ? t('custom_starter') : (task ? task.starter_code : ''));
+  clearMarks();
+});
+$('#clear-history').addEventListener('click', () => {
+  if (!confirm(t('clear_confirm'))) return;
+  store.set('genai_attempts', []); renderHistory();
+});
+
+/* =========================================================================
+   Boot
+   ========================================================================= */
+(async function init() {
+  applyStaticI18n();
+  try {
+    const [tasksRes, healthRes] = await Promise.all([fetch('/api/tasks'), fetch('/api/health')]);
+    state.tasks = await tasksRes.json();
+    const h = await healthRes.json();
+    $('#model-info').textContent = `${h.model}${h.api_key_configured ? '' : ' · API key ✗'}`;
+    if (!h.api_key_configured) $('#model-info').classList.add('text-red-500');
+  } catch {
+    toast(t('net_error'), 'err');
+  }
+  const saved = store.get('genai_current', 'A');
+  selectTask(saved === 'custom' || state.tasks.some(x => x.id === saved) ? saved : (state.tasks[0] ? state.tasks[0].id : 'custom'));
+  icons();
+})();
+</script>
+</body>
+</html>
